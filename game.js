@@ -426,7 +426,6 @@ function placeBlock(tx, ty, id) {
   if (getT(tx, ty) !== T.AIR) return;
   const it = ITEMS[id];
   if (SOLID.has(it.tile) && rectsOverlap({ x: tx, y: ty, w: 1, h: 1 }, player)) return;
-  // 需与已有方块相邻(防止凭空悬空放置体验过差?——泰拉瑞亚允许任意放置,这里放宽:仅检查背包数量)
   const s = inv[sel];
   if (!s || s.id !== id) return;
   setT(tx, ty, it.tile);
@@ -503,12 +502,7 @@ function spawnZombie() {
 
 function updateZombies(dt) {
   const night = isNight();
-  if (!night) {
-    if (zombies.length) {
-      for (const z of zombies) burst(z.x + 0.4, z.y + 1, '#ff9a3d', 10, 4);
-      zombies.length = 0;
-    }
-  } else {
+  if (night) {
     zspawnT -= dt;
     const cap = Math.min(10, 3 + dayCount);
     if (zspawnT <= 0 && zombies.length < cap && !player.dead) {
@@ -530,6 +524,16 @@ function updateZombies(dt) {
     if (dy < -2.5 && z.onGround && adx < 9 && Math.random() < 0.03) z.vy = -15.5;
     moveEntity(z, dt);
     z.hurtT = Math.max(0, z.hurtT - dt);
+    if (!night) {
+      const zx = Math.floor(z.x + z.w / 2);
+      const exposed = zx >= 0 && zx < W && z.y < topSolid[zx] - 0.5;
+      if (exposed) {
+        z.hp -= 18 * dt;
+        if (Math.random() < dt * 8) burst(z.x + 0.4, z.y + 0.6, '#ff9a3d', 2, 3);
+        z.hurtT = Math.max(z.hurtT, 0.15);
+        if (z.hp <= 0) { killZombie(z); continue; }
+      }
+    }
     if (!player.dead && player.invuln <= 0 && rectsOverlap(player, z)) {
       hurtPlayer(10 + Math.min(10, dayCount * 2), Math.sign(player.x - z.x) || 1);
     }
@@ -1298,3 +1302,23 @@ document.getElementById('respawnBtn').addEventListener('click', () => {
   player.invuln = 2;
   document.getElementById('deathPanel').classList.add('hidden');
 });
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    W, H, T, TILE, ZOOM, DAY_LEN, NIGHT_LEN, REACH,
+    world, topSolid, surf, idx, getT, setT, isSolid, TILEINFO, ITEMS, RECIPES,
+    player, keys, mouse, cam, lightMap,
+    genWorld, startGame, update, render,
+    addItem, removeItem, countItem, nearBench, canCraft,
+    placeBlock, breakTile, spawnZombie, updateZombies,
+    isNight, skyBrightness, cyclePos,
+    get inv() { return inv; },
+    get zombies() { return zombies; },
+    get particles() { return particles; },
+    get sel() { return sel; },
+    get coins() { return coins; },
+    get dayCount() { return dayCount; },
+    get gameTime() { return gameTime; },
+    get started() { return started; },
+    get panelOpen() { return panelOpen; },
+  };
+}
